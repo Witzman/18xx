@@ -51,8 +51,6 @@ module Engine
         PATRONAGE_DRAWS = [{ group: :pink, count: 3 }, { group: :yellow, count: 3 },
                            { group: :white, count: 3 }, { group: :green, count: 8 }].freeze
 
-        # The grid of the printed Info Board (nine rows, 30 to 550; every row starts at the physical column of its leftmost
-        # field, so the major par column (C) is column 4 and the regional par column (p) column 2 in each row).
         MARKET = [
           ['', '', '',
            '110', '120C', '135', '150', '165', '180', '200', '225', '250', '280', '310', '350', '390', '440', '490', '550'],
