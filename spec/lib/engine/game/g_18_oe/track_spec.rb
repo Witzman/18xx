@@ -589,4 +589,18 @@ describe 'G18OE lay track (§11.1)' do
       expect(step.tracker_available_hex(other, hex)).to be_nil
     end
   end
+
+  describe 'passing Track when no hex is available' do
+    it 'ignores a connected hexes entry that has no hex' do
+      major = start_major!(game, 'LNWR', player)
+      round = operating!
+      step = round_step(round, Engine::Game::G18OE::Step::Track)
+      allow(game).to receive(:track_token_placeable?).and_return(false)
+      allow(step).to receive(:actions).with(major).and_return(%w[lay_tile pass])
+      allow(step).to receive(:remaining_tile_points).with(major).and_return(0)
+      allow(game.graph_for_entity(major)).to receive(:connected_hexes).with(major).and_return({ nil => [3] })
+
+      expect(step.auto_actions(major)).to match([an_instance_of(Engine::Action::Pass)])
+    end
+  end
 end
