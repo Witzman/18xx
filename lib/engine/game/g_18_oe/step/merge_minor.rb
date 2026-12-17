@@ -63,8 +63,8 @@ module Engine
             initiator
           end
 
-          def merge_terms_view
-            'side_payment' if mergeable_entities.any? { |minor| merge_payment?(mergeable_entity, minor) }
+          def merge_side_payment?
+            mergeable_entities.any? { |minor| merge_payment?(mergeable_entity, minor) }
           end
 
           def merge_deal_text(major, minor, price: nil, payer: nil)
@@ -88,7 +88,7 @@ module Engine
           end
 
           def can_gain?(entity, bundle, exchange: false)
-            return if !bundle || !entity
+            return false if !bundle || !entity
             return true if exchange
 
             super
@@ -144,7 +144,9 @@ module Engine
             @round.merged_majors << major
             clear_merge!
             if @game.national?(major)
-              @game.discard_pullman!(major) if @game.pullman(major)
+              @round.merge_trains[:trains].select { |train| @game.pullman?(train) }.each do |train|
+                @game.discard_pullman!(major, train)
+              end
               @game.nationalize_swift_metropolitan_train! if major.trains.include?(@game.swift_metropolitan_train)
               @game.abandon_minor!(minor)
             else

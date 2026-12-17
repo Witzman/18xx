@@ -267,6 +267,20 @@ describe 'Assets' do
     assets_for(titles).html('assets/app/app.rb', titles: titles, **needs)
   end
 
+  describe '#lib_metadata' do
+    it 'compiles title views into the title build instead of the app build' do
+      frost_title_view = 'view/game/titles/g_frost_1831/influence_arena.rb'
+      railway_title_view = 'view/game/titles/g_1858/private_railway.rb'
+
+      app_files = subject.lib_metadata('', 'assets/app').keys
+      expect(app_files).not_to include(frost_title_view, railway_title_view)
+      expect(subject.lib_metadata(nil, nil, game: 'g_frost_1831').keys)
+        .to include(frost_title_view, 'engine/game/g_frost_1831/game.rb')
+      expect(subject.lib_metadata(nil, nil, game: 'g_1858').keys)
+        .to include(railway_title_view, 'engine/game/g_1858/game.rb')
+    end
+  end
+
   describe '#html' do
     it 'renders logged out' do
       expect(render).to include('18xx.Games')
@@ -322,6 +336,11 @@ describe 'Assets' do
     it 'renders the 18OE map and market with a supported player count' do
       expect(render(titles: ['18OE'], app_route: '/map/18OE')).not_to include('Loading game: 18OE')
       expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
+    end
+
+    it 'renders the 18OE Russia-Austria-Hungary-Italy map with the Russia-Austria-Hungary title it builds on' do
+      title = '18OE Russia-Austria-Hungary-Italy Scenario'
+      expect(render(titles: [title], app_route: '/map/18OE%20Russia-Austria-Hungary-Italy%20Scenario')).to include('München')
     end
 
     it 'renders login' do
@@ -486,6 +505,67 @@ describe 'Assets' do
       expect(short_after_removal).to include('Available track rights zones: None.',
                                              'Removed regionals: London and North Western Railway.')
       expect(second_round).not_to include('Available track rights zones:', 'Removed regionals:')
+    end
+
+    it 'renders the track-rights information table below the 18OE map' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_oe'
+
+        game = Engine::Game::G18OE::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
+        game.instance_variable_set(:@round, game.stock_round)
+        round = game.round
+        player = round.current_entity
+        minor = game.corporation_by_id('A')
+        company = game.company_by_id('A')
+        company.owner = player
+        player.companies << company
+        game.bank.spend(120, minor)
+        price = round.active_step.get_par_prices(player, minor).first
+        game.process_action(Engine::Action::Par.new(player, corporation: minor, share_price: price))
+        step = game.round.active_step
+        raise 'Expected minor home token prompt' unless step.is_a?(Engine::Game::G18OE::Step::HomeToken)
+
+        user = { 'id' => 1, 'name' => 'Player 1', 'settings' => { 'consent' => true } }
+        data = { 'id' => 1, 'title' => '18OE', 'actions' => game.raw_actions, 'loaded' => true,
+                 'status' => 'active', 'user' => user,
+                 'players' => game.players.map { |p| { 'id' => p.id, 'name' => p.name } } }
+        View::GamePage.html(game: game, game_data: data, user: user, app_route: '/game/1')
+      RUBY
+      html = subject.context(['18OE']).eval(Opal.compile(script))
+
+      expect(html).to include('Track Rights Zone', 'Home Token', 'Available',
+                              'United Kingdom (UK)', 'Prussia, Holland, Switzerland (PHS)',
+                              'France, Belgium (FR)')
+      expect(html).not_to include('Select a track rights zone for', 'cannot be continued')
+    end
+
+    it 'swaps the 18OE map legend to limited assets after the major phase starts' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_oe'
+
+        game = Engine::Game::G18OE::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
+        game.instance_variable_set(:@round, game.stock_round)
+        round = game.round
+        player = round.current_entity
+        minor = game.corporation_by_id('A')
+        company = game.company_by_id('A')
+        company.owner = player
+        player.companies << company
+        game.bank.spend(120, minor)
+        price = round.active_step.get_par_prices(player, minor).first
+        game.process_action(Engine::Action::Par.new(player, corporation: minor, share_price: price))
+        game.define_singleton_method(:major_phase?) { true }
+        user = { 'id' => 1, 'name' => 'Player 1', 'settings' => { 'consent' => true } }
+        data = { 'id' => 1, 'title' => '18OE', 'actions' => game.raw_actions, 'loaded' => true,
+                 'status' => 'active', 'user' => user,
+                 'players' => game.players.map { |p| { 'id' => p.id, 'name' => p.name } } }
+        View::GamePage.html(game: game, game_data: data, user: user, app_route: '/game/1')
+      RUBY
+      html = subject.context(['18OE']).eval(Opal.compile(script))
+
+      expect(html).to include('Limited Asset', 'Remaining', 'North Sea port authority',
+                              'Mediterranean port authority', 'Pullmans')
+      expect(html).not_to include('Track Rights Zone', 'cannot be continued')
     end
 
     it 'renders Minor E track controls with only the blue-terrain point remaining' do
@@ -910,7 +990,7 @@ describe 'Assets' do
       expect(short_run[2]).to be < nodes
     end
 
-    it 'reports an unexpected error from the path search, stops, and keeps the routes passed in' do
+    it 'reports any unexpected error from the path search, stops, and keeps the routes passed in' do
       failures = run_autorouter_script(<<~RUBY)
         path_routes = Engine::AutoRouter.new(game).path(trains, corp).first
         walk_token = graph.method(:walk_token)
@@ -924,11 +1004,12 @@ describe 'Assets' do
         end
         game.define_singleton_method(:route_trains) do |entity|
           raise ArgumentError, 'broken setup' if failure == :setup
+          raise NotImplementedError, 'missing title hook' if failure == :not_standard_error
 
           route_trains.call(entity)
         end
 
-        %i[ruby native setup].map do |kind|
+        %i[ruby native setup not_standard_error].map do |kind|
           failure = kind
           routes = [path_routes[trains.first].first]
           flashes = []
@@ -944,6 +1025,7 @@ describe 'Assets' do
         [['Auto route path walk failed to complete (broken title code)'], false, true],
         [["Auto route path walk failed to complete (Cannot read properties of null (reading 'foo'))"], false, true],
         [['Auto route path walk failed to complete (broken setup)'], false, true],
+        [['Auto route path walk failed to complete (missing title hook)'], false, true],
       ])
     end
   end

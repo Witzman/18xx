@@ -14,7 +14,7 @@ require 'view/game/tranches'
 require 'view/game/bid'
 require 'view/game/buy_value_input'
 require 'view/game/ipo_rows'
-require 'view/game/g_18_oe/merge_side_payment'
+require 'view/game/merge_side_payment'
 
 module View
   module Game
@@ -22,6 +22,7 @@ module View
       class Stock < Snabberb::Component
         include Lib::Settings
         include Actionable
+
         needs :selected_corporation, default: nil, store: true
         needs :selected_company, default: nil, store: true
         needs :last_player, default: nil, store: true
@@ -190,9 +191,7 @@ module View
           selected = @selected_corporation
           selected = nil if selected && !@step.mergeable_entities.include?(selected)
           rows = [h(:div, { style: { fontWeight: 'bold' } }, merge_target_text(selected))]
-          if @step.respond_to?(:merge_terms_view) && (view = @step.merge_terms_view)
-            rows << send("render_#{view}", selected)
-          end
+          rows << render_side_payment(selected) if @step.respond_to?(:merge_side_payment?) && @step.merge_side_payment?
           props = {
             style: {
               display: 'inline-flex',
@@ -209,7 +208,7 @@ module View
         end
 
         def render_side_payment(selected)
-          h(G18OE::MergeSidePayment, game: @game, step: @step, major: @mergeable_entity, minor: selected)
+          h(MergeSidePayment, game: @game, step: @step, corporation: @mergeable_entity, target: selected)
         end
 
         def merge_target_text(selected)
@@ -342,7 +341,7 @@ module View
             corporation.ipoed ? h(BuySellShares, corporation: corporation) : render_pre_ipo(corporation),
             render_loan(corporation),
           ]
-          inputs << h(IssueShares, entity: corporation) unless (@step.actions(corporation) & %w[buy_shares sell_shares]).empty?
+          inputs << h(IssueShares, entity: corporation) if @step.actions(corporation).intersect?(%w[buy_shares sell_shares])
           inputs << h(BuyTrains, corporation: corporation) if @step.actions(corporation).include?('buy_train')
           inputs << h(ScrapTrains, corporation: corporation) if @step.actions(corporation).include?('scrap_train')
           inputs << h(Choose, entity: corporation) if @current_actions.include?('choose') && @step.choice_available?(corporation)
