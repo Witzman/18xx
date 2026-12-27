@@ -362,6 +362,25 @@ describe 'Assets' do
       expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
     end
 
+    it 'draws the 18OE map background under transparent blank hexes' do
+      rendered = render(titles: ['18OE'], app_route: '/map/18OE')
+      expect(rendered).to include('href="/images/18_oe/map_background.svg"')
+      expect(rendered).to include('fill="transparent"')
+      expect(rendered).to include('id="map_background"')
+    end
+
+    it 'draws no map background for an 18OE scenario' do
+      rendered = render(titles: ['18OE UK-France Scenario'], app_route: '/map/18OE%20UK-France%20Scenario')
+      expect(rendered).to include('London')
+      expect(rendered).not_to include('map_background')
+    end
+
+    it 'draws no map background for a title without one' do
+      rendered = render(titles: ['1889'], app_route: '/map/1889')
+      expect(rendered).not_to include('map_background')
+      expect(rendered).not_to include('fill="transparent"')
+    end
+
     it 'renders the 18OE Russia-Austria-Hungary-Italy map with the Russia-Austria-Hungary title it builds on' do
       title = '18OE Russia-Austria-Hungary-Italy Scenario'
       expect(render(titles: [title], app_route: '/map/18OE%20Russia-Austria-Hungary-Italy%20Scenario')).to include('München')
