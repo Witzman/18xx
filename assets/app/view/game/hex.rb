@@ -29,6 +29,7 @@ module View
 
       BACKGROUND_COLORS = %i[white blue].freeze
       BACKGROUND_STROKE_OPACITY = 0.3
+      BACKGROUND_FADED_OPACITY = 0.7
 
       LAYOUT = {
         flat: [SIZE * 3 / 2, SIZE * Math.sqrt(3) / 2],
@@ -149,6 +150,7 @@ module View
       def hex_outline
         polygon_props = { attrs: { points: Lib::Hex::POINTS } }
         polygon_props[:attrs]['stroke-opacity'] = BACKGROUND_STROKE_OPACITY if shows_background?
+        polygon_props[:attrs]['fill-opacity'] = BACKGROUND_FADED_OPACITY if @faded && @background
 
         invisible_edges = @tile.borders.select { |b| b.type.nil? }.map(&:edge) if @tile
         if invisible_edges&.any?

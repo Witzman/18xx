@@ -95,6 +95,7 @@ module View
             Hex,
             hex: hex,
             faded: true,
+            background: background?,
             opacity: nil,
             clickable: false,
             actions: [],

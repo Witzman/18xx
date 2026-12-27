@@ -379,6 +379,7 @@ describe 'Assets' do
         expect(rendered).to include('href="/images/18_oe/map_background.svg"')
         expect(rendered).to include(%(viewBox="#{view_box}"))
         expect(rendered).to include('fill="#e0e0e0"')
+        expect(rendered).to include('fill-opacity="0.7"')
       end
     end
 
