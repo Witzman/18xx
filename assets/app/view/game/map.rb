@@ -245,14 +245,21 @@ module View
       def render_background
         return [] unless background?
 
-        centers = @game.hexes.reject(&:ignore_for_axes).map { |hex| Hex.coordinates(hex, @start_pos) }
+        background = @game.map_background
+        t_x, t_y = Hex::LAYOUT[@layout]
+        left = t_x * (@cols.first - 1 - background[:first_column])
+        top = t_y * (@rows.first - 1 - background[:first_row])
+        width = (t_x * (@cols.size - 1)) + (2 * Hex::SIZE)
+        height = (t_y * (@rows.size - 1)) + (2 * Hex::SIZE)
         attrs = {
-          href: @game.map_background,
-          width: centers.map(&:first).max + Hex::SIZE,
-          height: centers.map(&:last).max + Hex::SIZE,
-          transform: "translate(#{map_x} #{map_y})",
+          x: map_x,
+          y: map_y,
+          width: width.round(2),
+          height: height.round(2),
+          viewBox: [left, top, width, height].map { |value| value.round(2) }.join(' '),
         }
-        [h(:image, attrs: attrs)]
+        image = h(:image, attrs: { href: background[:href], width: background[:width], height: background[:height] })
+        [h(:svg, { attrs: attrs }, [image])]
       end
 
       def background?

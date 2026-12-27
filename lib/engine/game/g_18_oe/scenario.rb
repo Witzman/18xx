@@ -83,8 +83,6 @@ module Engine
           @scenario_hexes ||= scenario_hexes
         end
 
-        def map_background; end
-
         def map_faded_hexes
           mark_hidden_map_visuals!
           @map_faded_hexes ||= scenario_faded_hexes
